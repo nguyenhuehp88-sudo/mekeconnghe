@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Hành Trình Rừng Xanh - Toán Học Vui</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Patrick Hand', cursive;
+            background-color: #f0f9ff;
+            touch-action: manipulation; /* Ngăn zoom trên mobile */
+        }
+        
+        .emoji-text {
+            font-family: "Segoe UI Emoji", "Segoe UI Symbol", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
+        }
+
+        /* Animation cho câu trả lời đúng */
+        @keyframes pop {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+            100% { transform: scale(1); }
+        }
+        .animate-pop {
+            animation: pop 0.3s ease-in-out;
+        }
+
+        /* Animation cho câu trả lời sai */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            75% { transform: translateX(10px); }
+        }
+        .animate-shake {
+            animation: shake 0.4s ease-in-out;
+        }
+
+        /* Hiệu ứng nổi bọt nền */
+        .bg-pattern {
+            background-image: radial-gradient(#bae6fd 2px, transparent 2px);
+            background-size: 30px 30px;
+        }
+        
+        /* Chống bôi đen văn bản khi click liên tục */
+        .no-select {
+            -webkit-user-select: none;
+            -ms-user-select: none;
+            user-select: none;
+        }
+    </style>
+</head>
+<body class="h-screen w-full overflow-hidden bg-sky-100 bg-pattern flex flex-col items-center justify-center text-gray-800 relative">
+
+    <!-- AUDIO ELEMENTS (Hiệu ứng âm thanh đơn giản) -->
+    <!-- Lưu ý: Một số trình duyệt chặn tự phát âm thanh, cần tương tác người dùng trước -->
+
+    <!-- MÀN HÌNH CHÀO (START SCREEN) -->
+    <div id="start-screen" class="absolute inset-0 z-50 flex flex-col items-center justify-center bg-green-500/90 backdrop-blur-sm transition-all duration-500 p-4">
+        <div class="text-6xl mb-4 animate-bounce">🦁</div>
+        <h1 class="text-4xl md:text-5xl font-bold text-white text-center mb-2 drop-shadow-md">Hành Trình<br>Rừng Xanh</h1>
+        <p class="text-white text-xl text-center mb-8 max-w-md">Giúp Khỉ Con giải toán để tìm kho báu bí mật nhé!</p>
+        <button onclick="startGame()" class="bg-yellow-400 hover:bg-yellow-300 text-yellow-900 font-bold py-4 px-12 rounded-full text-2xl shadow-lg transform transition active:scale-95 border-b-4 border-yellow-600">
+            BẮT ĐẦU CHƠI ▶
+        </button>
+    </div>
+
+    <!-- MÀN HÌNH GAME (GAME AREA) -->
+    <div id="game-container" class="w-full max-w-md h-full flex flex-col p-4 hidden">
+        
+        <!-- Header: Level & Score -->
+        <div class="flex justify-between items-center mb-4 bg-white p-3 rounded-2xl shadow-md border-2 border-green-200">
+            <div class="flex items-center">
+                <span class="text-2xl mr-2">🗺️</span>
+                <span class="text-xl font-bold text-green-700">Màn <span id="level-display">1</span>/5</span>
+            </div>
+            <div class="flex items-center">
+                <span class="text-2xl mr-2">⭐</span>
+                <span class="text-xl font-bold text-yellow-600" id="score-display">0</span>
+            </div>
+        </div>
+
+        <!-- Progress Bar -->
+        <div class="w-full bg-gray-200 rounded-full h-4 mb-6 border-2 border-white shadow-inner">
+            <div id="progress-bar" class="bg-green-500 h-2.5 rounded-full transition-all duration-500" style="width: 0%"></div>
+        </div>
+
+        <!-- Story/Context Text -->
+        <div id="story-text" class="text-center text-lg text-blue-800 font-bold mb-4 min-h-[3rem] flex items-center justify-center">
+            <!-- Nội dung câu chuyện sẽ hiện ở đây -->
+        </div>
+
+        <!-- Visual Question Area -->
+        <div class="flex-grow flex flex-col items-center justify-center bg-white rounded-3xl shadow-xl p-6 mb-6 border-4 border-orange-200 relative overflow-hidden">
+            <!-- Trang trí nền lá cây -->
+            <div class="absolute -top-4 -left-4 text-4xl opacity-20 rotate-45">🌿</div>
+            <div class="absolute -bottom-4 -right-4 text-4xl opacity-20 -rotate-45">🌿</div>
+            
+            <div id="question-visual" class="text-center w-full">
+                <!-- Nội dung câu hỏi hình ảnh sẽ render ở đây -->
+            </div>
+        </div>
+
+        <!-- Feedback Overlay (Đúng/Sai) -->
+        <div id="feedback-overlay" class="absolute inset-0 flex items-center justify-center pointer-events-none opacity-0 transition-opacity duration-300 z-40">
+            <div id="feedback-content" class="text-6xl font-bold drop-shadow-lg transform scale-0 transition-transform duration-300">
+                <!-- ✅ hoặc ❌ -->
+            </div>
+        </div>
+
+        <!-- Answer Options -->
+        <div id="options-grid" class="grid grid-cols-2 gap-4">
+            <!-- Các nút bấm sẽ được tạo bằng JS -->
+        </div>
+    </div>
+
+    <!-- MÀN HÌNH CHIẾN THẮNG (VICTORY SCREEN) -->
+    <div id="victory-screen" class="absolute inset-0 z-50 flex flex-col items-center justify-center bg-gradient-to-b from-purple-500 to-indigo-600 hidden text-white p-4 text-center">
+        <div class="text-8xl mb-4 animate-bounce">🎁</div>
+        <h2 class="text-4xl font-bold mb-2">CHÚC MỪNG!</h2>
+        <p class="text-xl mb-6">Bé đã tìm thấy kho báu huyền thoại!</p>
+        
+        <div class="bg-white/20 rounded-xl p-6 mb-8 backdrop-blur-sm">
+            <p class="text-2xl mb-2">Điểm số của bé:</p>
+            <div class="text-5xl font-bold text-yellow-300 mb-2" id="final-score">0</div>
+            <div class="flex justify-center gap-2 text-3xl">⭐⭐⭐⭐⭐</div>
+        </div>
+
+        <button onclick="restartGame()" class="bg-green-500 hover:bg-green-400 text-white font-bold py-3 px-8 rounded-full text-xl shadow-lg border-b-4 border-green-700 active:translate-y-1">
+            Chơi lại từ đầu 🔄
+        </button>
+    </div>
+
+    <script>
+        // --- DỮ LIỆU GAME (Các màn chơi) ---
+        const levels = [
+            {
+                story: "Có bao nhiêu chú Khỉ đang treo trên cây?",
+                type: "counting",
+                data: { icon: "🐒", count: 3 },
+                options: [2, 3, 4, 5],
+                correct: 3,
+                hint: "Bé hãy đếm từng chú một nhé: 1, 2..."
+            },
+            {
+                story: "Khỉ con hái thêm táo. Tổng cộng có bao nhiêu quả?",
+                type: "addition",
+                data: { icon: "🍎", a: 2, b: 2 }, // 2 + 2
+                options: [3, 4, 5, 6],
+                correct: 4,
+                hint: "2 quả táo thêm 2 quả nữa là mấy nhỉ?"
+            },
+            {
+                story: "Ôi không! Sâu ăn mất chuối. Còn lại bao nhiêu?",
+                type: "subtraction",
+                data: { icon: "🍌", total: 5, minus: 2 }, // 5 - 2
+                options: [2, 3, 4, 1],
+                correct: 3,
+                hint: "Có 5 quả, bớt đi 2 quả, bé xoè tay đếm thử xem."
+            },
+            {
+                story: "Tìm quy luật: Con vật tiếp theo là gì?",
+                type: "pattern",
+                data: { sequence: ["🐸", "🦆", "🐸", "🦆", "?"] },
+                options: ["🐸", "🦆", "🦁", "🐷"],
+                correct: "🐸",
+                hint: "Ếch, rồi Vịt, rồi lại Ếch, rồi Vịt..."
+            },
+            {
+                story: "Bên nào nhiều Dâu Tây hơn?",
+                type: "comparison",
+                data: { left: 3, right: 5, icon: "🍓" },
+                options: ["Bên Trái", "Bên Phải"],
+                correct: "Bên Phải",
+                hint: "Bên nào có nhiều quả đỏ mọng hơn nhỉ?"
+            }
+        ];
+
+        // --- TRẠNG THÁI GAME ---
+        let currentLevelIndex = 0;
+        let score = 0;
+        let isProcessing = false; // Ngăn click nhiều lần
+
+        // --- DOM ELEMENTS ---
+        const startScreen = document.getElementById('start-screen');
+        const gameContainer = document.getElementById('game-container');
+        const victoryScreen = document.getElementById('victory-screen');
+        
+        const levelDisplay = document.getElementById('level-display');
+        const scoreDisplay = document.getElementById('score-display');
+        const progressBar = document.getElementById('progress-bar');
+        const storyText = document.getElementById('story-text');
+        const questionVisual = document.getElementById('question-visual');
+        const optionsGrid = document.getElementById('options-grid');
+        
+        const feedbackOverlay = document.getElementById('feedback-overlay');
+        const feedbackContent = document.getElementById('feedback-content');
+        const finalScore = document.getElementById('final-score');
+
+        // --- CÁC HÀM XỬ LÝ CHÍNH ---
+
+        function startGame() {
+            startScreen.classList.add('opacity-0', 'pointer-events-none');
+            setTimeout(() => {
+                startScreen.classList.add('hidden');
+                gameContainer.classList.remove('hidden');
+                loadLevel(0);
+            }, 500);
+            currentLevelIndex = 0;
+            score = 0;
+            updateUI();
+        }
+
+        function restartGame() {
+            victoryScreen.classList.add('hidden');
+            startGame();
+        }
+
+        function updateUI() {
+            levelDisplay.innerText = currentLevelIndex + 1;
+            scoreDisplay.innerText = score;
+            const progress = ((currentLevelIndex) / levels.length) * 100;
+            progressBar.style.width = `${progress}%`;
+        }
+
+        function loadLevel(index) {
+            if (index >= levels.length) {
+                showVictory();
+                return;
+            }
+
+            const level = levels[index];
+            storyText.innerText = level.story;
+            optionsGrid.innerHTML = ''; // Xóa nút cũ
+            
+            // Xử lý hiển thị câu hỏi (Visual)
+            renderVisual(level);
+
+            // Tạo nút bấm câu trả lời
+            level.options.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = "bg-white hover:bg-sky-50 text-sky-600 font-bold py-6 rounded-2xl shadow-md border-b-4 border-sky-200 text-3xl no-select active:scale-95 transition-transform";
+                // Nếu là level so sánh, chữ nhỏ hơn một chút
+                if(level.type === 'comparison') btn.classList.add('text-xl');
+                
+                btn.innerText = opt;
+                btn.onclick = () => checkAnswer(opt, level.correct, btn);
+                optionsGrid.appendChild(btn);
+            });
+
+            // Nếu chỉ có 2 lựa chọn (như bài toán so sánh), đổi grid thành 1 cột hoặc 2 cột rộng
+            if (level.options.length === 2) {
+                optionsGrid.className = "grid grid-cols-2 gap-4";
+            } else {
+                optionsGrid.className = "grid grid-cols-2 gap-4";
+            }
+        }
+
+        function renderVisual(level) {
+            let html = '';
+            
+            if (level.type === 'counting') {
+                // Hiển thị n con vật
+                html = `<div class="flex flex-wrap justify-center gap-2 text-6xl animate-pop">`;
+                for(let i=0; i<level.data.count; i++) html += `<span>${level.data.icon}</span>`;
+                html += `</div>`;
+            } 
+            else if (level.type === 'addition') {
+                // Hiển thị A + B
+                html = `
+                    <div class="flex items-center justify-center gap-2 text-4xl md:text-5xl">
+                        <div class="flex gap-1">${level.data.icon.repeat(level.data.a)}</div>
+                        <span class="text-orange-500 font-black">+</span>
+                        <div class="flex gap-1">${level.data.icon.repeat(level.data.b)}</div>
+                        <span class="text-orange-500 font-black">=</span>
+                        <span class="w-12 h-12 border-2 border-dashed border-gray-400 rounded-lg flex items-center justify-center text-gray-300">?</span>
+                    </div>
+                    <div class="mt-4 text-2xl font-bold text-gray-500">${level.data.a} + ${level.data.b} = ?</div>
+                `;
+            }
+            else if (level.type === 'subtraction') {
+                // Hiển thị Total - Minus
+                // Logic hiển thị hơi khác: Hiển thị Tổng, nhưng làm mờ số lượng bị trừ
+                let itemsHtml = '';
+                for(let i=0; i<level.data.total; i++) {
+                    if (i >= level.data.total - level.data.minus) {
+                        // Những quả bị trừ đi (làm mờ hoặc gạch chéo)
+                        itemsHtml += `<span class="opacity-30 relative">${level.data.icon}<span class="absolute inset-0 flex items-center justify-center text-red-500 font-bold">✕</span></span>`;
+                    } else {
+                        itemsHtml += `<span>${level.data.icon}</span>`;
+                    }
+                }
+
+                html = `
+                    <div class="flex justify-center gap-1 text-5xl mb-2">
+                        ${itemsHtml}
+                    </div>
+                    <div class="text-2xl font-bold text-gray-500">${level.data.total} - ${level.data.minus} = ?</div>
+                `;
+            }
+            else if (level.type === 'pattern') {
+                html = `<div class="flex items-center justify-center gap-2 text-5xl bg-gray-100 p-4 rounded-xl">`;
+                level.data.sequence.forEach(item => {
+                    if(item === '?') {
+                        html += `<span class="w-12 h-12 bg-white border-2 border-orange-300 rounded flex items-center justify-center text-orange-300">?</span>`;
+                    } else {
+                        html += `<span>${item}</span>`;
+                    }
+                });
+                html += `</div>`;
+            }
+            else if (level.type === 'comparison') {
+                // Chia đôi màn hình
+                html = `
+                    <div class="flex w-full items-center justify-between px-4">
+                        <div class="flex flex-col items-center bg-red-50 p-2 rounded-xl border border-red-100 w-5/12">
+                            <span class="text-sm text-gray-500 mb-1">Bên Trái</span>
+                            <div class="text-3xl flex flex-wrap justify-center">${level.data.icon.repeat(level.data.left)}</div>
+                        </div>
+                        <div class="text-gray-400 font-bold">VS</div>
+                        <div class="flex flex-col items-center bg-blue-50 p-2 rounded-xl border border-blue-100 w-5/12">
+                            <span class="text-sm text-gray-500 mb-1">Bên Phải</span>
+                            <div class="text-3xl flex flex-wrap justify-center">${level.data.icon.repeat(level.data.right)}</div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            questionVisual.innerHTML = html;
+        }
+
+        function checkAnswer(selectedAnswer, correctAnswer, btnElement) {
+            if (isProcessing) return;
+            isProcessing = true;
+
+            if (selectedAnswer === correctAnswer) {
+                // ĐÚNG
+                score += 10;
+                btnElement.classList.remove('bg-white', 'text-sky-600', 'border-sky-200');
+                btnElement.classList.add('bg-green-500', 'text-white', 'border-green-700', 'animate-pop');
+                
+                showFeedback(true);
+                updateUI();
+
+                setTimeout(() => {
+                    currentLevelIndex++;
+                    loadLevel(currentLevelIndex);
+                    isProcessing = false;
+                    updateUI(); // Cập nhật progress bar
+                }, 1500);
+
+            } else {
+                // SAI
+                btnElement.classList.add('bg-red-500', 'text-white', 'border-red-700', 'animate-shake');
+                
+                showFeedback(false);
+                
+                setTimeout(() => {
+                    // Reset lại nút
+                    btnElement.classList.remove('bg-red-500', 'text-white', 'border-red-700', 'animate-shake');
+                    isProcessing = false;
+                }, 1000);
+            }
+        }
+
+        function showFeedback(isCorrect) {
+            feedbackOverlay.classList.remove('opacity-0');
+            feedbackOverlay.classList.add('opacity-100');
+            
+            feedbackContent.innerHTML = isCorrect ? "✅" : "❌";
+            feedbackContent.classList.remove('scale-0');
+            feedbackContent.classList.add('scale-150');
+
+            setTimeout(() => {
+                feedbackOverlay.classList.remove('opacity-100');
+                feedbackOverlay.classList.add('opacity-0');
+                feedbackContent.classList.remove('scale-150');
+                feedbackContent.classList.add('scale-0');
+            }, 800);
+        }
+
+        function showVictory() {
+            gameContainer.classList.add('hidden');
+            victoryScreen.classList.remove('hidden');
+            finalScore.innerText = score;
+            
+            // Hiệu ứng confetti đơn giản bằng CSS trong victory screen
+        }
+
+    </script>
+</body>
+</html>
