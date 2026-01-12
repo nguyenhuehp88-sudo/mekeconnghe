@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Game Lật Hình Trí Nhớ</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Nunito', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* 3D Flip Effects */
+        .perspective-1000 {
+            perspective: 1000px;
+        }
+
+        .card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+            cursor: pointer;
+        }
+
+        .card-front, .card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            -webkit-backface-visibility: hidden;
+            backface-visibility: hidden;
+            border-radius: 0.5rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+
+        .card-inner.is-flipped {
+            transform: rotateY(180deg);
+        }
+
+        .card-back {
+            transform: rotateY(180deg);
+            background-color: white;
+            overflow: hidden;
+        }
+
+        /* Custom Animations */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.3s ease-out forwards;
+        }
+        
+        .pulse-text {
+            animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: .5; }
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-800 p-3 md:p-8 selection:bg-indigo-100">
+
+    <div class="max-w-4xl mx-auto">
+        
+        <!-- Header -->
+        <div class="flex flex-col md:flex-row justify-between items-center mb-6 gap-4">
+            <div class="text-center md:text-left">
+                <h1 class="text-2xl md:text-3xl font-bold text-indigo-600 flex items-center justify-center md:justify-start gap-2">
+                    <i data-lucide="sparkles" class="w-8 h-8"></i>
+                    Lật Hình Trí Nhớ
+                </h1>
+                <p id="difficulty-desc" class="text-slate-500 mt-1 flex items-center justify-center md:justify-start gap-2 text-sm md:text-base">
+                    <!-- Text will be injected by JS -->
+                </p>
+            </div>
+
+            <div class="flex flex-wrap justify-center gap-2 md:gap-3 w-full md:w-auto">
+                <!-- Difficulty Select -->
+                <div class="flex items-center gap-2 px-3 py-2 bg-white border border-slate-200 rounded-lg shadow-sm w-full md:w-auto justify-center">
+                    <i data-lucide="grip-horizontal" class="w-4 h-4 text-slate-500"></i>
+                    <select id="difficulty-select" class="bg-transparent text-sm font-medium text-slate-700 outline-none cursor-pointer w-full md:w-auto">
+                        <!-- Options injected by JS -->
+                    </select>
+                </div>
+
+                <!-- Upload Button -->
+                <label class="flex items-center justify-center gap-2 px-4 py-2 bg-white border border-slate-200 rounded-lg shadow-sm hover:bg-slate-50 cursor-pointer transition-colors text-sm font-medium text-slate-700 w-1/2 md:w-auto">
+                    <i data-lucide="upload" class="w-4 h-4"></i>
+                    <span>Tải ảnh</span>
+                    <input type="file" id="image-upload" multiple accept="image/*" class="hidden">
+                </label>
+
+                <!-- Restart Button -->
+                <button onclick="app.initGame()" class="flex items-center justify-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg shadow-md hover:bg-indigo-700 transition-colors text-sm font-medium w-[calc(50%-0.5rem)] md:w-auto">
+                    <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                    <span>Làm mới</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Stats Bar -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+            <!-- Time -->
+            <div id="stat-time-box" class="bg-white p-3 md:p-4 rounded-xl shadow-sm border border-slate-100 flex items-center gap-3 transition-colors">
+                <div id="stat-time-icon" class="p-2 rounded-lg bg-slate-100 text-slate-400 transition-colors">
+                    <i data-lucide="clock" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <div class="text-[10px] md:text-xs text-slate-500 font-semibold uppercase">Thời gian</div>
+                    <div id="timer-display" class="text-lg md:text-xl font-bold text-slate-800">0:00</div>
+                </div>
+            </div>
+            
+            <!-- Moves -->
+            <div class="bg-white p-3 md:p-4 rounded-xl shadow-sm border border-slate-100 flex items-center gap-3">
+                <div class="p-2 bg-orange-50 text-orange-600 rounded-lg">
+                    <i data-lucide="hash" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <div class="text-[10px] md:text-xs text-slate-500 font-semibold uppercase">Lượt đi</div>
+                    <div id="moves-display" class="text-lg md:text-xl font-bold text-slate-800">0</div>
+                </div>
+            </div>
+
+            <!-- Matches -->
+            <div class="bg-white p-3 md:p-4 rounded-xl shadow-sm border border-slate-100 flex items-center gap-3">
+                <div class="p-2 bg-green-50 text-green-600 rounded-lg">
+                    <i data-lucide="trophy" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <div class="text-[10px] md:text-xs text-slate-500 font-semibold uppercase">Đã tìm thấy</div>
+                    <div id="matches-display" class="text-lg md:text-xl font-bold text-slate-800">0 / 0</div>
+                </div>
+            </div>
+            
+            <!-- Mode -->
+            <div class="bg-white p-3 md:p-4 rounded-xl shadow-sm border border-slate-100 flex items-center gap-3">
+                <div class="p-2 bg-purple-50 text-purple-600 rounded-lg">
+                    <i data-lucide="image" class="w-5 h-5"></i>
+                </div>
+                <div class="overflow-hidden">
+                    <div class="text-[10px] md:text-xs text-slate-500 font-semibold uppercase">Chế độ</div>
+                    <div id="mode-display" class="text-sm md:text-base font-bold text-slate-800 truncate">Mặc định</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Game Area -->
+        <div class="relative w-full max-w-lg mx-auto md:max-w-4xl">
+            
+            <!-- Overlay (Start Screen) -->
+            <div id="start-overlay" class="absolute inset-0 z-20 flex items-center justify-center bg-white/60 backdrop-blur-[2px] rounded-xl border-2 border-dashed border-indigo-200 h-full">
+                <div class="text-center p-6 bg-white rounded-2xl shadow-xl animate-fade-in mx-4">
+                    <h2 class="text-xl font-bold text-slate-700 mb-2">Sẵn sàng chưa?</h2>
+                    <p id="overlay-desc" class="text-sm text-slate-500 mb-6">...</p>
+                    <button onclick="app.startGame()" class="group relative flex items-center gap-3 px-8 py-3 md:py-4 bg-indigo-600 text-white rounded-xl shadow-lg hover:bg-indigo-700 hover:shadow-indigo-300 transition-all hover:-translate-y-1 mx-auto">
+                        <div class="p-1 bg-indigo-500 rounded-full group-hover:bg-indigo-600 transition-colors">
+                            <i data-lucide="play" class="w-5 h-5 md:w-6 md:h-6 fill-current"></i>
+                        </div>
+                        <span class="text-base md:text-lg font-bold">Bắt đầu chơi</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Grid Container -->
+            <div id="game-grid" class="grid gap-2 md:gap-4 w-full h-full justify-center perspective-1000 transition-all duration-300">
+                <!-- Cards will be generated here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Win Modal -->
+    <div id="win-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 hidden">
+        <div class="bg-white rounded-2xl shadow-2xl p-8 max-w-sm w-full text-center animate-fade-in">
+            <div class="w-20 h-20 bg-yellow-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                <i data-lucide="trophy" class="w-10 h-10 text-yellow-600"></i>
+            </div>
+            <h2 class="text-2xl font-bold text-slate-800 mb-2">Tuyệt vời!</h2>
+            <p class="text-slate-600 mb-6 text-sm md:text-base">
+                Hoàn thành mức <strong id="modal-difficulty">...</strong><br/>
+                Thời gian: <span id="modal-time" class="font-bold text-indigo-600">...</span><br/>
+                Lượt đi: <span id="modal-moves" class="font-bold text-indigo-600">...</span>
+            </p>
+            <button onclick="app.resetAndCloseModal()" class="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl transition-colors shadow-lg shadow-indigo-200">
+                Chơi lại ngay
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // --- Game Config & Data ---
+        const DEFAULT_ITEMS = [
+            '🐶', '🐱', '🐭', '🐹', '🐰', '🦊', '🐻', '🐼', 
+            '🐨', '🐯', '🦁', '🐮', '🐷', '🐸', '🐵', '🐔', 
+            '🦄', '🐝', '🐞', '🦋'
+        ];
+
+        const DIFFICULTY_OPTIONS = [
+            { id: 0, label: 'Trẻ nhỏ (6 lá)', pairs: 3, cols: 3 },
+            { id: 1, label: 'Tập sự (8 lá)', pairs: 4, cols: 4 },
+            { id: 2, label: 'Dễ (12 lá)', pairs: 6, cols: 4 },
+            { id: 3, label: 'Vừa (16 lá)', pairs: 8, cols: 4 },
+            { id: 4, label: 'Khó (20 lá)', pairs: 10, cols: 5 },
+            { id: 5, label: 'Siêu khó (24 lá)', pairs: 12, cols: 6 },
+        ];
+
+        // --- Application Logic ---
+        const app = {
+            state: {
+                cards: [],
+                flippedIds: [],
+                matchedIds: [],
+                moves: 0,
+                timer: 0,
+                status: 'idle', // idle, playing, won
+                customImages: null,
+                difficultyIndex: 1, // Default to "Tập sự"
+                timerInterval: null
+            },
+
+            // Init function
+            init: function() {
+                this.renderDifficultyOptions();
+                
+                // Event Listeners
+                document.getElementById('image-upload').addEventListener('change', (e) => this.handleImageUpload(e));
+                document.getElementById('difficulty-select').addEventListener('change', (e) => this.handleDifficultyChange(e));
+
+                // Start game setup
+                this.initGame();
+            },
+
+            // Render select options
+            renderDifficultyOptions: function() {
+                const select = document.getElementById('difficulty-select');
+                select.innerHTML = DIFFICULTY_OPTIONS.map((opt, index) => 
+                    `<option value="${index}" ${index === 1 ? 'selected' : ''}>${opt.label}</option>`
+                ).join('');
+            },
+
+            // Handle Image Upload
+            handleImageUpload: function(event) {
+                const files = Array.from(event.target.files);
+                if (files.length === 0) return;
+
+                const imageUrls = [];
+                let processedCount = 0;
+
+                files.forEach((file) => {
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        imageUrls.push(e.target.result);
+                        processedCount++;
+                        if (processedCount === files.length) {
+                            this.state.customImages = imageUrls;
+                            this.initGame();
+                        }
+                    };
+                    reader.readAsDataURL(file);
+                });
+            },
+
+            // Handle Difficulty Change
+            handleDifficultyChange: function(event) {
+                this.state.difficultyIndex = parseInt(event.target.value);
+                this.initGame();
+            },
+
+            // Initialize/Reset Game Logic
+            initGame: function() {
+                this.stopTimer();
+                this.state.moves = 0;
+                this.state.timer = 0;
+                this.state.flippedIds = [];
+                this.state.matchedIds = [];
+                this.state.status = 'idle';
+
+                const diff = DIFFICULTY_OPTIONS[this.state.difficultyIndex];
+                
+                // Prepare items
+                let finalItems = [];
+                if (this.state.customImages && this.state.customImages.length > 0) {
+                    const usedCustom = this.state.customImages.slice(0, diff.pairs);
+                    const needed = diff.pairs - usedCustom.length;
+                    const fillers = DEFAULT_ITEMS.slice(0, needed);
+                    finalItems = [...usedCustom, ...fillers];
+                } else {
+                    finalItems = DEFAULT_ITEMS.slice(0, diff.pairs);
+                }
+
+                // Create cards (duplicate for pairs)
+                const deck = [...finalItems, ...finalItems].map((item, index) => ({
+                    id: index,
+                    content: item,
+                    isCustom: (typeof item === 'string' && item.startsWith('data:image'))
+                }));
+
+                // Shuffle
+                this.state.cards = this.shuffleArray(deck);
+
+                // Update UI
+                this.updateUI();
+                this.renderGrid();
+                this.toggleOverlay(true);
+            },
+
+            shuffleArray: function(array) {
+                const newArr = [...array];
+                for (let i = newArr.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [newArr[i], newArr[j]] = [newArr[j], newArr[i]];
+                }
+                return newArr;
+            },
+
+            // Render the Card Grid
+            renderGrid: function() {
+                const grid = document.getElementById('game-grid');
+                const diff = DIFFICULTY_OPTIONS[this.state.difficultyIndex];
+                
+                // Set Grid Columns Class
+                grid.className = `grid gap-2 md:gap-4 w-full h-full justify-center perspective-1000 transition-all duration-300`;
+                
+                // Add specific grid cols based on difficulty logic
+                let gridClass = 'grid-cols-4';
+                if (diff.cols === 3) gridClass = 'grid-cols-3';
+                if (diff.cols === 5) gridClass = 'grid-cols-4 md:grid-cols-5';
+                if (diff.cols === 6) gridClass = 'grid-cols-4 md:grid-cols-6';
+                grid.classList.add(gridClass);
+
+                // Aspect Ratio logic for cards
+                const aspectClass = diff.pairs <= 4 ? "aspect-[4/3]" : "aspect-square";
+
+                // Generate HTML
+                grid.innerHTML = this.state.cards.map(card => `
+                    <div class="relative w-full ${aspectClass}" onclick="app.handleCardClick(${card.id})">
+                        <div id="card-${card.id}" class="card-inner w-full h-full bg-transparent">
+                            <!-- Front (Hidden) -->
+                            <div class="card-front bg-gradient-to-br from-indigo-500 to-purple-600 border-2 border-white/20 flex items-center justify-center">
+                                <i data-lucide="sparkles" class="text-white/30 w-8 h-8 md:w-10 md:h-10"></i>
+                            </div>
+                            <!-- Back (Revealed) -->
+                            <div id="card-back-${card.id}" class="card-back border-2 border-indigo-200 flex items-center justify-center bg-white">
+                                ${card.isCustom 
+                                    ? `<img src="${card.content}" class="w-full h-full object-cover">` 
+                                    : `<div class="text-3xl md:text-5xl select-none">${card.content}</div>`
+                                }
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+
+                // Re-initialize icons for new DOM elements
+                lucide.createIcons();
+            },
+
+            // Card Click Handler
+            handleCardClick: function(id) {
+                if (this.state.status !== 'playing') return;
+                
+                // Ignore if already matched, flipped, or 2 cards currently flipping
+                if (this.state.matchedIds.includes(id) || 
+                    this.state.flippedIds.includes(id) || 
+                    this.state.flippedIds.length >= 2) {
+                    return;
+                }
+
+                // Flip the card visually
+                this.flipCardVisual(id, true);
+                this.state.flippedIds.push(id);
+
+                // Check logic if 2 cards
+                if (this.state.flippedIds.length === 2) {
+                    this.state.moves++;
+                    this.updateStats();
+
+                    const id1 = this.state.flippedIds[0];
+                    const id2 = this.state.flippedIds[1];
+                    const card1 = this.state.cards.find(c => c.id === id1);
+                    const card2 = this.state.cards.find(c => c.id === id2);
+
+                    if (card1.content === card2.content) {
+                        // Match
+                        this.state.matchedIds.push(id1, id2);
+                        this.state.flippedIds = [];
+                        this.markMatchedVisual(id1, id2);
+                        
+                        // Check Win
+                        if (this.state.matchedIds.length === this.state.cards.length) {
+                            this.handleWin();
+                        }
+                    } else {
+                        // No Match
+                        setTimeout(() => {
+                            this.flipCardVisual(id1, false);
+                            this.flipCardVisual(id2, false);
+                            this.state.flippedIds = [];
+                        }, 1000);
+                    }
+                }
+            },
+
+            // Visual Helpers
+            flipCardVisual: function(id, isFlipped) {
+                const el = document.getElementById(`card-${id}`);
+                if (el) {
+                    if (isFlipped) el.classList.add('is-flipped');
+                    else el.classList.remove('is-flipped');
+                }
+            },
+
+            markMatchedVisual: function(id1, id2) {
+                [id1, id2].forEach(id => {
+                    const backEl = document.getElementById(`card-back-${id}`);
+                    if (backEl) {
+                        backEl.classList.remove('border-indigo-200');
+                        backEl.classList.add('border-green-400', 'bg-green-50');
+                    }
+                });
+                this.updateStats();
+            },
+
+            // Game Control
+            startGame: function() {
+                this.state.status = 'playing';
+                this.toggleOverlay(false);
+                this.startTimer();
+                
+                // Visual cues for active state
+                document.getElementById('stat-time-box').classList.add('ring-2', 'ring-indigo-100');
+                document.getElementById('stat-time-icon').classList.remove('bg-slate-100', 'text-slate-400');
+                document.getElementById('stat-time-icon').classList.add('bg-blue-100', 'text-blue-700', 'pulse-text');
+                
+                // Disable difficulty select
+                document.getElementById('difficulty-select').disabled = true;
+            },
+
+            handleWin: function() {
+                this.state.status = 'won';
+                this.stopTimer();
+                
+                // Show Modal
+                document.getElementById('modal-difficulty').innerText = DIFFICULTY_OPTIONS[this.state.difficultyIndex].label;
+                document.getElementById('modal-time').innerText = this.formatTime(this.state.timer);
+                document.getElementById('modal-moves').innerText = this.state.moves;
+                
+                document.getElementById('win-modal').classList.remove('hidden');
+            },
+
+            resetAndCloseModal: function() {
+                document.getElementById('win-modal').classList.add('hidden');
+                this.initGame();
+            },
+
+            // Timer Logic
+            startTimer: function() {
+                if (this.state.timerInterval) clearInterval(this.state.timerInterval);
+                this.state.timerInterval = setInterval(() => {
+                    this.state.timer++;
+                    document.getElementById('timer-display').innerText = this.formatTime(this.state.timer);
+                }, 1000);
+            },
+
+            stopTimer: function() {
+                if (this.state.timerInterval) clearInterval(this.state.timerInterval);
+                document.getElementById('stat-time-box').classList.remove('ring-2', 'ring-indigo-100');
+                document.getElementById('stat-time-icon').classList.add('bg-slate-100', 'text-slate-400');
+                document.getElementById('stat-time-icon').classList.remove('bg-blue-100', 'text-blue-700', 'pulse-text');
+            },
+
+            formatTime: function(seconds) {
+                const mins = Math.floor(seconds / 60);
+                const secs = seconds % 60;
+                return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+            },
+
+            // Update UI Elements
+            updateUI: function() {
+                const diff = DIFFICULTY_OPTIONS[this.state.difficultyIndex];
+                
+                // Description Texts
+                const babyIcon = diff.pairs <= 4 ? '<i data-lucide="baby" class="w-4 h-4 text-pink-500 inline mr-1"></i>' : '';
+                document.getElementById('difficulty-desc').innerHTML = `${babyIcon} ${diff.pairs <= 4 ? "Chế độ cho bé & người mới" : "Thử thách trí tuệ"}`;
+                
+                // Overlay Text
+                let overlayText = `Màn chơi ${diff.label}.`;
+                if (this.state.customImages && this.state.customImages.length < diff.pairs) {
+                    overlayText = `Bạn có ${this.state.customImages.length} ảnh. Game sẽ bù thêm icon.`;
+                }
+                document.getElementById('overlay-desc').innerText = overlayText;
+
+                // Mode Display
+                const modeText = this.state.customImages 
+                    ? (this.state.customImages.length >= diff.pairs ? 'Ảnh cá nhân' : 'Kết hợp') 
+                    : 'Mặc định';
+                document.getElementById('mode-display').innerText = modeText;
+
+                // Reset Select State
+                document.getElementById('difficulty-select').disabled = false;
+                
+                this.updateStats();
+                lucide.createIcons();
+            },
+
+            updateStats: function() {
+                const diff = DIFFICULTY_OPTIONS[this.state.difficultyIndex];
+                document.getElementById('moves-display').innerText = this.state.moves;
+                document.getElementById('matches-display').innerText = `${this.state.matchedIds.length / 2} / ${diff.pairs}`;
+                document.getElementById('timer-display').innerText = this.formatTime(this.state.timer);
+            },
+
+            toggleOverlay: function(show) {
+                const overlay = document.getElementById('start-overlay');
+                if (show) overlay.classList.remove('hidden');
+                else overlay.classList.add('hidden');
+            }
+        };
+
+        // Start App
+        document.addEventListener('DOMContentLoaded', () => {
+            app.init();
+            lucide.createIcons();
+        });
+
+    </script>
+</body>
+</html>
